@@ -502,6 +502,34 @@ space that has to reach the mlist (see *LATEX-TEXT-MODE*)."
 (declaim (ftype (function (latex-scan) t) parse-script-mlist))
 (declaim (ftype (function (latex-scan) t) parse-atom))
 
+(defun latex-dot-grid-atom (grid)
+  "A punctuation atom holding one centered dot for every T in GRID.
+
+GRID is a list of rows; each row is a list of cell flags (T = dot, NIL = empty
+cell).  The engine's matrix lays it out -- a quad column gap, \\baselineskip
+rows, centred on the math axis -- which is how this mlist model expresses a
+vertical or diagonal arrangement at all: TeX builds \\vdots and \\ddots by
+stacking dots in a \\vbox, and a noad chain alone is horizontal."
+  (svg-tex:punct-noad
+   (svg-tex:make-sub-mlist-field
+    (svg-tex:nl
+     (svg-tex:make-matrix-noad
+      (mapcar (lambda (row)
+                (mapcar (lambda (cell)
+                          ;; a fresh noad per cell: the matrix mutates each one
+                          ;; as it lays the grid out.
+                          (when cell (svg-tex:nl (make-noad-of-class :ord 2 1))))
+                        row))
+              grid))))))
+
+(defun latex-vdots-atom ()
+  "\\vdots: three centered dots stacked vertically (a 3x1 grid)."
+  (latex-dot-grid-atom '((t) (t) (t))))
+
+(defun latex-ddots-atom ()
+  "\\ddots: three centered dots down the diagonal, upper-left to lower-right."
+  (latex-dot-grid-atom '((t nil nil) (nil t nil) (nil nil t))))
+
 (defun parse-required-mlist (s)
   "Read a `{...}' group (or, defensively, a single atom) as an mlist."
   (ls-skip-spaces s)
@@ -807,10 +835,11 @@ space that has to reach the mlist (see *LATEX-TEXT-MODE*)."
      (list (make-noad-of-class :punct 2 1)
            (make-noad-of-class :punct 2 1)
            (make-noad-of-class :punct 2 1)))
-    ((member name '("vdots" "ddots") :test #'string=)
-     (list (make-noad-of-class :punct 2 1)
-           (make-noad-of-class :punct 2 1)
-           (make-noad-of-class :punct 2 1)))
+    ;; \vdots and \ddots are not three horizontal dots: TeX stacks them in a
+    ;; \vbox (vertical) or steps them down the diagonal. This branch used to
+    ;; share \cdots's three inline dots, so both drew as a horizontal row.
+    ((string= name "vdots") (list (latex-vdots-atom)))
+    ((string= name "ddots") (list (latex-ddots-atom)))
     ;; --- escaped characters and leftovers ---
     ((string= name "%") (list (make-noad-of-class :ord 0 (char-code #\%))))
     ((string= name "&") (list (make-noad-of-class :ord 0 (char-code #\&))))
@@ -1053,12 +1082,20 @@ written, matching the external `latex' command's input style."
       (t text))))
 
 (defun parse-latex-math (formula &key (style :display))
-  "Compile a LaTeX math string to a TeX mlist. STYLE is :DISPLAY or :TEXT;
-display style only affects operator limits and fraction placement."
-  (declare (ignore style))
+  "Compile a LaTeX math string to a TeX mlist. STYLE is :DISPLAY or :TEXT.
+
+The parser itself is style-agnostic; a :TEXT request is therefore recorded as a
+leading style node, so the mlist carries the style into MLIST-TO-BOX (operator
+limits, fraction placement) even when the caller passes none. :DISPLAY is the
+engine's own default and leaves the mlist untouched."
   (let* ((text (latex-preprocess formula))
-         (scan (make-latex-scan :text text :pos 0 :len (length text))))
-    (parse-math-list scan)))
+         (scan (make-latex-scan :text text :pos 0 :len (length text)))
+         (mlist (parse-math-list scan)))
+    (case style
+      (:display mlist)
+      (:text (svg-tex:nl-append (svg-tex:new-style svg-tex:text-style) mlist))
+      (t (error "parse-latex-math: unknown :style ~s (expected :display or :text)"
+                style)))))
 
 (defun latex-typeset (formula &key (math-style :display) (fonts nil))
   "Typeset FORMULA to a TeX box (no external process)."

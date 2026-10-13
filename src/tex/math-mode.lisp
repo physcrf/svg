@@ -31,7 +31,9 @@
                (make-sub-mlist-field radicand-mlist)
                (make-delimiter 2 112 3 112))))
     (when index-mlist
-      (setf (n-supscr noad) (make-sub-mlist-field index-mlist)))
+      ;; the index is not a superscript: MAKE-RADICAL reads N-INDEX and places
+      ;; it in the crook of the radical sign (see RADICAL-INDEX-BOX).
+      (setf (n-index noad) (make-sub-mlist-field index-mlist)))
     (builder-add-noad builder noad)))
 
 (defun builder-add-subscript (builder mlist)

@@ -97,9 +97,12 @@
     ((type string) (xml-escape value))
     ((type number) (fmt value))
     ((list 'quote sym) (serialize-value sym))
-    ((type list) (str:join " "
-                           (mapcar (lambda (v) (if (numberp v) (fmt v) v))
-                                   value)))
+    ;; A list value is a space-joined sequence of attribute-value pieces. Each
+    ;; one goes through SERIALIZE-VALUE rather than being spliced raw, so a
+    ;; string element is XML-escaped like a standalone string and any
+    ;; non-number (a symbol, say) is resolved the same way every other value is
+    ;; -- instead of reaching STR:JOIN as a non-string and signalling.
+    ((type list) (str:join " " (mapcar #'serialize-value value)))
     ((type symbol)
      ;; SVG/CSS keyword values are written as-is; everything else is treated
      ;; as a marker reference (MARKER-URL handles both registered and

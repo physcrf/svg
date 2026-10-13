@@ -295,9 +295,81 @@ code, a plain upright \"L\"."
             do (latex* (p 24 (+ 26 (* i 26))) (first entry) :scale 0.5))))
   (format t "Output: ~a~%" filename))
 
+(defun latex-star-count-dot-glyphs (body)
+  "How many centered-dot preview glyphs (U+22C5) BODY's SVG draws."
+  (let ((svg (latex*-svg body))
+        (needle (format nil ">~a</text>" (code-char 8901)))
+        (count 0) (start 0))
+    (loop for pos = (search needle svg :start2 start)
+          while pos do (incf count) (setf start (+ pos (length needle))))
+    count))
+
+(defun test-latex-star-dots ()
+  "\\vdots and \\ddots must come out vertical / diagonal, not a horizontal row.
+
+Both used to share \\cdots's three inline dots, so each drew as a horizontal
+ellipsis. The box shape is the cheap tell: \\cdots is wide and flat, \\vdots is
+tall and narrow, and \\ddots is wider than it is tall."
+  (format t "~%=== Test \\vdots / \\ddots orientation (latex*) ===~%")
+  (let ((pass 0) (fail 0)
+        (cdots (latex-typeset "\\cdots"))
+        (vdots (latex-typeset "\\vdots"))
+        (ddots (latex-typeset "\\ddots")))
+    (flet ((check (ok label)
+             (if ok (incf pass) (incf fail))
+             (format t "~:[FAIL~;ok  ~] ~a~%" ok label)))
+      (check (> (svg-tex:n-width cdots) (svg-tex:n-height cdots))
+             "\\cdots is wider than it is tall")
+      (check (> (svg-tex:n-height vdots) (svg-tex:n-width vdots))
+             "\\vdots is taller than it is wide")
+      (check (> (+ (svg-tex:n-height vdots) (svg-tex:n-depth vdots))
+                (svg-tex:n-height cdots))
+             "\\vdots is taller than \\cdots")
+      (check (> (svg-tex:n-width ddots) (svg-tex:n-width vdots))
+             "\\ddots is wider than \\vdots")
+      (check (not (and (= (svg-tex:n-width vdots) (svg-tex:n-width cdots))
+                       (= (svg-tex:n-height vdots) (svg-tex:n-height cdots))))
+             "\\vdots no longer shares \\cdots's box")
+      (check (not (and (= (svg-tex:n-width ddots) (svg-tex:n-width cdots))
+                       (= (svg-tex:n-height ddots) (svg-tex:n-height cdots))))
+             "\\ddots no longer shares \\cdots's box")
+      (dolist (body '("\\cdots" "\\vdots" "\\ddots"))
+        (check (= 3 (latex-star-count-dot-glyphs body))
+               (format nil "~a draws exactly three dots" body))))
+    (format t "~%~d passed, ~d failed~%" pass fail)
+    (when (plusp fail) (error "latex* \\vdots / \\ddots tests failed"))))
+
+(defun test-latex-star-parse-style ()
+  "PARSE-LATEX-MATH's :style must reach the mlist -- it used to be ignored.
+
+A :text request is recorded as a leading style node so that the mlist carries
+the style into MLIST-TO-BOX; :display leaves it alone."
+  (format t "~%=== Test parse-latex-math :style (latex*) ===~%")
+  (let ((pass 0) (fail 0))
+    (flet ((check (ok label)
+             (if ok (incf pass) (incf fail))
+             (format t "~:[FAIL~;ok  ~] ~a~%" ok label)))
+      (let ((display (parse-latex-math "\\sum_{i=1}^n"))
+            (text (parse-latex-math "\\sum_{i=1}^n" :style :text)))
+        (check (not (eq :style (svg-tex:n-type display)))
+               ":display leaves the mlist untouched")
+        (check (eq :style (svg-tex:n-type text))
+               ":text records a leading style node")
+        (check (eql svg-tex:text-style (svg-tex:n-subtype text))
+               "the style node carries text-style"))
+      ;; and the style really changes the layout: a big operator takes its
+      ;; limits above and below in display style, beside it in text style
+      (check (> (svg-tex:n-height (latex-typeset "\\sum_{i=1}^n"))
+                (svg-tex:n-height (latex-typeset "\\sum_{i=1}^n" :math-style :text)))
+             "display \\sum is taller than text \\sum (limits above/below)"))
+    (format t "~%~d passed, ~d failed~%" pass fail)
+    (when (plusp fail) (error "latex* parse-latex-math :style tests failed"))))
+
 (test-latex-star)
 (test-latex-star-accents)
 (test-latex-star-italic-letters)
 (test-latex-star-script-letters)
 (test-latex-star-symbol-glyphs)
+(test-latex-star-dots)
+(test-latex-star-parse-style)
 (render-latex-star-gallery "test/test-latex-star.svg")

@@ -82,16 +82,21 @@ is only computed when the nucleus is a math_char (tex.web make_math_accent)."
     (:math-char
      (ord-noad (make-math-char-field (first (math-tree-children tree)))))
     (:subscript
+     ;; TeX hangs ^/_ on the *last* atom of the base, and mlist_to_hlist skips
+     ;; script handling when it reaches :left/:right -- so the script must never
+     ;; be left on a bare left_noad (which a \left...\right run used to be).
      (destructuring-bind (base sub) (math-tree-children tree)
        (let ((noads (math-tree-to-mlist base)))
          (when noads
-           (setf (n-subscr noads) (make-sub-mlist-field (math-tree-to-mlist sub))))
+           (setf (n-subscr (last-node noads))
+                 (make-sub-mlist-field (math-tree-to-mlist sub))))
          noads)))
     (:superscript
      (destructuring-bind (base sup) (math-tree-children tree)
        (let ((noads (math-tree-to-mlist base)))
          (when noads
-           (setf (n-supscr noads) (make-sub-mlist-field (math-tree-to-mlist sup))))
+           (setf (n-supscr (last-node noads))
+                 (make-sub-mlist-field (math-tree-to-mlist sup))))
          noads)))
     (:fraction
      (destructuring-bind (num den) (math-tree-children tree)
@@ -105,7 +110,11 @@ is only computed when the nucleus is a math_char (tex.web make_math_accent)."
                     (math-tree-to-nucleus-field radicand)
                     (make-delimiter 2 112 3 112))))
          (when index
-           (setf (n-supscr noad) (make-sub-mlist-field (math-tree-to-mlist index))))
+           ;; The index is not a superscript: the engine places it in the crook
+           ;; of the radical sign (see RADICAL-INDEX-BOX), and MAKE-RADICAL
+           ;; reads N-INDEX -- not N-SUPSCR, which would leave the crook empty
+           ;; and hang the index to the right of the sign instead.
+           (setf (n-index noad) (make-sub-mlist-field (math-tree-to-mlist index))))
          noad)))
     (:operator
      (destructuring-bind (op limits) (math-tree-children tree)
@@ -121,11 +130,17 @@ is only computed when the nucleus is a math_char (tex.web make_math_accent)."
      (make-under-noad
       (math-tree-to-nucleus-field (first (math-tree-children tree)))))
     (:delimited
-     ;; tex.web \left...\right: left_noad ...content... right_noad.
+     ;; tex.web \left...\right is one Inner atom whose delimiters are sized from
+     ;; the *local* group extents. Wrapping the left_noad ...content... right_noad
+     ;; run in a sub-mlist reproduces both that sizing and the atom the parser
+     ;; hangs ^/_ on -- a bare :left/:right head skips script attachment in
+     ;; mlist_to_hlist, so a script hung on the run itself would vanish.
      (destructuring-bind (left content right) (math-tree-children tree)
-       (nl-append (left-noad (or (math-tree-to-delimiter left) (null-delimiter)))
-                  (math-tree-to-mlist content)
-                  (right-noad (or (math-tree-to-delimiter right) (null-delimiter))))))
+       (inner-noad
+        (make-sub-mlist-field
+         (nl-append (left-noad (or (math-tree-to-delimiter left) (null-delimiter)))
+                    (math-tree-to-mlist content)
+                    (right-noad (or (math-tree-to-delimiter right) (null-delimiter))))))))
     (:matrix
      (make-matrix-noad
       (mapcar (lambda (row)

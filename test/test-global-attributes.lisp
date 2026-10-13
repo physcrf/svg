@@ -51,3 +51,29 @@
   (format t "Output: test/test-global-attributes.svg~%"))
 
 (test-global-attributes)
+
+(defun test-serialize-value-list ()
+  "A list-valued attribute joins one piece per element, each serialized the same
+way a standalone value is: a string is XML-escaped, and a non-number element no
+longer reaches STR:JOIN as a non-string (which signalled)."
+  (format t "~%=== Test SERIALIZE-VALUE list branch ===~%")
+  (let ((pass 0) (fail 0))
+    (flet ((check (ok label)
+             (if ok (incf pass) (incf fail))
+             (format t "~:[FAIL~;ok  ~] ~a~%" ok label)))
+      (check (string= "4 2" (serialize-value (list 4 2)))
+             "numbers are formatted")
+      (check (string= "a&lt;b 2" (serialize-value (list "a<b" 2)))
+             "string elements are XML-escaped")
+      (check (string= "none 1" (serialize-value (list 'none 1)))
+             "a symbol element no longer signals")
+      (check (string= "" (serialize-value '()))
+             "an empty list is empty")
+      (check (string= "url(#a) url(#b)" (serialize-value (list "url(#a)" "url(#b)")))
+             "a url() piece is left alone")
+      (check (string= "1 2 3 4" (serialize-value '((1 2) (3 4))))
+             "nested lists join flat"))
+    (format t "~%~d passed, ~d failed~%" pass fail)
+    (when (plusp fail) (error "serialize-value tests failed"))))
+
+(test-serialize-value-list)
