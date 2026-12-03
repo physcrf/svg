@@ -97,9 +97,14 @@ axis (its shift_amount is set)."
   (block found
     (let ((f nil) (c 0) (w 0))
       (labels ((deliver (b)
+               ;; S is a size code (0/1/2), not a style; using
+               ;; MATH-FONT-STYLE-PARAM here mapped script/scriptscript back to
+               ;; text size and centered every non-text delimiter 0.75–1.25pt
+               ;; too high (x^{(x)} was taller than TeX by exactly the axis
+               ;; difference).
                (setf (n-shift b)
                      (- (tex-half (- (n-height b) (n-depth b)))
-                        (math-font-style-param fonts +param-axis-height+ s)))
+                        (math-font-param-at-size fonts +param-axis-height+ s)))
                (return-from found b))
              (build ()
                (deliver (if f

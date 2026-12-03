@@ -63,3 +63,16 @@ grow upward and the renderer converts to SVG's downward pt.
   `0 → 16 → 18 → 32 → 48`, with 48 extensible).
 - The engine deliberately carries no ligature/kern programs, so cmmi kerns
   (e.g. `,` followed by `\epsilon`) are not applied.
+
+## Sync probe
+
+`tools/check-tex-sync.py` compares these files with `../eikonal.math/typesetting`
+after normalizing the package name. It reports the intentional divergences
+(`render.lisp`, `mlist.lisp`) and any other file that has drifted.
+Run it before a re-sync; `--strict` exits non-zero for unexpected drift. This is
+a probe, not a release gate.
+
+Known drift as of 2026-12-03: `glyph-paths.lisp`, `math-font.lisp`,
+`math-mode.lisp`, `math-tree.lisp`, `mock-font.lisp`, `node.lisp`, `pack.lisp`
+and `package.lisp` have moved upstream since the vendored snapshot. They are
+reported, not silently allowed; a deliberate re-sync should shrink this list.
