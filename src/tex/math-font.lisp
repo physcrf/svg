@@ -51,9 +51,23 @@
 (defun math-font-for (fonts family size-code)
   "tex.web font(fam, cur_size)：字体向量按 (family + 4×size-code) 槽位选取
 真实 CM 字体（0–3 text / 4–7 script / 8–11 scriptscript；fam3 三个槽位都是
-cmex10，与 plain TeX 的 \\scriptfont3=\\textfont3=\\tenex 一致）。"
-  (or (aref fonts (+ family (* 4 size-code)))
-      (aref fonts family)))
+cmex10，与 plain TeX 的 \\scriptfont3=\\textfont3=\\tenex 一致）。
+
+Family 与 size code 先做范围检查：越界的 size code 以前会直接 aref 到向量外
+（`x^{y^{\\left(z\\right)}}` 报 Invalid index 18 for (SIMPLE-VECTOR 16)），
+缺槽则会静默落回 text-size 字体，排出的公式悄悄用了错字号。"
+  (unless (and (integerp family) (<= 0 family) (< family *math-family-count*))
+    (error "Invalid math font family ~s (expected 0–~d)."
+           family (1- *math-family-count*)))
+  (unless (and (integerp size-code) (<= 0 size-code) (<= size-code script-script-size))
+    (error "Invalid math font size code ~s (expected 0–~d)."
+           size-code script-script-size))
+  (let* ((slot (+ family (* 4 size-code)))
+         (font (and (< slot (length fonts)) (aref fonts slot))))
+    (or font
+        (aref fonts family)
+        (error "No math font in slot ~d (family ~d, size code ~d)."
+               slot family size-code))))
 
 (defun math-font-param-family (param)
   "The math family a named parameter belongs to (tex.web mathsy/mathex).

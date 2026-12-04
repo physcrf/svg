@@ -67,12 +67,14 @@ grow upward and the renderer converts to SVG's downward pt.
 ## Sync probe
 
 `tools/check-tex-sync.py` compares these files with `../eikonal.math/typesetting`
-after normalizing the package name. It reports the intentional divergences
-(`render.lisp`, `mlist.lisp`) and any other file that has drifted.
+after normalizing the package name. It reports the intentional divergences (`render.lisp`, `mlist.lisp`, the
+vendored `package.lisp` header, and the svg `n-index` extension in `node.lisp`,
+`math-mode.lisp`, `math-tree.lisp`) and any other file that has drifted.
 Run it before a re-sync; `--strict` exits non-zero for unexpected drift. This is
 a probe, not a release gate.
 
-Known drift as of 2026-12-03: `glyph-paths.lisp`, `math-font.lisp`,
-`math-mode.lisp`, `math-tree.lisp`, `mock-font.lisp`, `node.lisp`, `pack.lisp`
-and `package.lisp` have moved upstream since the vendored snapshot. They are
-reported, not silently allowed; a deliberate re-sync should shrink this list.
+2026-12-04 re-sync: `glyph-paths`, `math-font`, `math-mode`, `math-tree`,
+`mock-font`, `node`, `pack` and `package` were refreshed from upstream. The
+strict probe now reports **0 unexpected** and 6 expected divergences (render,
+mlist, package header, and the n-index extension in node/math-mode/math-tree).
+`test/test-math-tree.lisp` and `test/test-latex*.lisp` pass.

@@ -1,9 +1,10 @@
 ;;;; package.lisp — the single :svg-tex package (vendored TeX engine)
 ;;;;
-;;;; The public API follows tex.web's structure: a node/mem model (node.lisp),
-;;;; box packing (pack.lisp), variable delimiters (delim.lisp), mlist_to_hlist
-;;;; and its helpers (mlist.lisp), plus a thin front end (math-tree / math-mode)
-;;;; and the SVG renderer (render.lisp).
+;;;; Vendored from eikonal.typesetting: this is the math package's private
+;;;; TeX engine.  The public API follows tex.web's structure: a node/mem model
+;;;; (node.lisp), box packing (pack.lisp), variable delimiters (delim.lisp),
+;;;; mlist_to_hlist and its helpers (mlist.lisp), plus a thin front end
+;;;; (math-tree / math-mode) and the SVG renderer (render.lisp).
 
 (defpackage :svg-tex
   (:use :cl)
@@ -69,7 +70,7 @@
    #:n-font #:n-character #:n-penalty
    #:n-nucleus #:n-supscr #:n-subscr #:n-index
    #:n-thickness #:n-numerator #:n-denominator
-   #:n-left-delimiter #:n-right-delimiter #:n-accent-chr #:n-new-hlist
+   #:n-left-delimiter #:n-right-delimiter #:n-accent-chr #:n-matrix-align #:n-ink #:n-source #:n-new-hlist
    #:+null-flag+ #:is-running
    #:+normal+ #:+fil+ #:+fill+ #:+filll+
    #:+glue-normal+ #:+stretching+ #:+shrinking+
@@ -77,14 +78,14 @@
    #:glue-spec #:glue-width #:glue-stretch #:glue-shrink
    #:glue-stretch-order #:glue-shrink-order #:copy-glue-spec
    #:new-hlist #:new-vlist #:new-rule #:new-glue #:new-kern #:new-char
-   #:new-penalty #:new-style #:new-noad
+   #:new-penalty #:new-style #:new-noad #:placeholder-node
    #:char-node-p #:box-node-p #:glue-node-p #:kern-node-p #:rule-node-p
    #:style-node-p #:penalty-node-p #:noad-p #:scripts-allowed-p
    #:noad-type-index #:noad-type-name #:last-node #:append-node-list
    #:nl-reverse #:nl-append #:nl
 
    ;; === math fields / chars / delimiters ===
-   #:field #:field-type #:field-value
+   #:field #:field-type #:field-value #:field-source
    #:make-empty-field #:make-math-char-field #:make-math-text-char-field
    #:make-sub-box-field #:make-sub-mlist-field
    #:field-empty-p #:field-math-char-p #:field-math-char #:field-box #:field-mlist
@@ -97,7 +98,8 @@
    #:ord-noad #:op-noad #:bin-noad #:rel-noad #:open-noad #:close-noad
    #:punct-noad #:inner-noad
    #:make-fraction-noad #:make-radical-noad #:make-accent-noad
-   #:left-noad #:right-noad
+   #:left-noad #:right-noad #:mid-noad #:stack-noad #:neg-noad #:prescript-noad
+   #:brace-noad #:styled-noad #:color-noad #:boxed-noad #:wide-noad #:wide-char-node #:cancel-line-node #:cancel-noad
    #:make-over-noad #:make-under-noad #:make-vcenter-noad #:make-matrix-noad
 
    ;; === packing (tex.web hpack / vpackage) ===

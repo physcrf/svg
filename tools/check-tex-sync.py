@@ -31,6 +31,10 @@ DEFAULT_UPSTREAM = SVG.parent / "eikonal.math" / "typesetting"
 INTENTIONAL_DIFFS = {
     "render.lisp": "svg font fallback and extra glyph outlines",
     "mlist.lisp": "make-matrix grid extension and radical index placement",
+    "package.lisp": "vendored package name/header (svg-tex)",
+    "node.lisp": "svg radical index extension (n-index)",
+    "math-mode.lisp": "svg stores the radical index in n-index",
+    "math-tree.lisp": "svg stores the radical index in n-index",
 }
 
 PACKAGE = re.compile(r"\(in-package\s+#?:?(?:svg-tex|eikonal\.math\.typesetting)\)")

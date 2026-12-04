@@ -273,6 +273,14 @@
   (12 509726 382293 54613 0) (13 655361 455111 127431 0) (14 327681 291271 -36409 0)
   (15 327681 291271 -36409 0) (16 509726 303921 -23759 0) (17 509726 303921 -23759 0)
   (18 509726 416790 89110 0) (49 655361 282168 0 0) (112 546135 26213 629146 0)
+  ;; cmsy 的小号 fence（floor/ceil/brace/angle/bar）；缺少度量时 char-box
+  ;; 宽高为 0，draw-char 退到 10pt 设计尺寸，bra/ket 的 | 和 angle 会又高
+  ;; 又不占位。高度/深度与 10pt 括号一致。
+  (98 182045 491520 163840 0) (99 182045 491520 163840 0)
+  (100 182045 491520 163840 0) (101 182045 491520 163840 0)
+  (102 254863 491520 163840 0) (103 254863 491520 163840 0)
+  (104 254863 491520 163840 0) (105 254863 491520 163840 0)
+  (106 182045 491520 163840 0) (107 182045 491520 0 0)
   (126 509726 455111 84953 0)
   ))
 (defparameter *cmsy7-chars*
@@ -401,6 +409,21 @@
     (math-font-set-larger-variant font 16 18)
     (math-font-set-larger-variant font 1 17)
     (math-font-set-larger-variant font 17 19)
+    ;; 方括号的 NEXTLARGER 链（[ 2→104→20→34，] 3→105→21→35）。缺失时
+    ;; var_delimiter 会掉回 CMR 的 ASCII 槽位，把括号画成数字 2/3/4/5。
+    ;; 度量取 GLYPH-PATHS 的 advance/ink box，换成 10pt 的 scaled points。
+    (loop for (code w h d) in
+          '((2 273285 557056 229376) (104 309330 753664 425984)
+            (20 346030 950272 622592) (34 437125 1146880 819200)
+            (3 273285 557056 229376) (105 309330 753664 425984)
+            (21 346030 950272 622592) (35 437125 1146880 819200))
+          do (math-font-set-char font code w h d 0))
+    (math-font-set-larger-variant font 2 104)
+    (math-font-set-larger-variant font 104 20)
+    (math-font-set-larger-variant font 20 34)
+    (math-font-set-larger-variant font 3 105)
+    (math-font-set-larger-variant font 105 21)
+    (math-font-set-larger-variant font 21 35)
     ;; 根号变体链（真实 cmex10 度量）：112–115 整体变体（next-larger 链），
     ;; 116 起可扩展（VARCHAR top=118、bot=116、rep=117，无 mid）。
     (math-font-set-char font 112 655361 26213 760226 0)

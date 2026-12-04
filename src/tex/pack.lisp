@@ -50,7 +50,7 @@ natural width. Returns the new box node. The natural-width call is
             (setf p (n-link p)))
           (progn
             (case (n-type p)
-              ((:hlist :vlist :rule)
+              ((:hlist :vlist :rule :placeholder)
                (incf x (n-width p))
                (setf s (if (eq (n-type p) :rule) 0 (n-shift p)))
                (setf h (max h (- (n-height p) s)))
@@ -134,7 +134,7 @@ the vpack special case)."
     (setf (n-list r) p)
     (loop while p do
       (case (n-type p)
-        ((:hlist :vlist :rule)
+        ((:hlist :vlist :rule :placeholder)
          (incf x (+ d (n-height p)))
          (setf d (n-depth p))
          (setf s (if (eq (n-type p) :rule) 0 (n-shift p)))
@@ -174,24 +174,34 @@ the vpack special case)."
 
 (defun rebox (b w)
   "Change box B so that it is centered in a box of width W (tex.web rebox).
-The centering uses \\hss (ss_glue) on both sides and packs with :exactly."
-  (if (and (/= (n-width b) w) (n-list b))
-      (let* ((b (if (eq (n-type b) :vlist) (hpack b 0 +additional+) b))
-             (p (n-list b))
-             (f nil) (v 0))
-        ;; Compensate for a single character's italic correction having been
-        ;; added to the box width (tex.web <Simplify a trivial box>).
-        (when (and (char-node-p p) (null (n-link p)))
-          (setf f (n-font p)
-                v (char-width-of f (n-character p)))
-          (when (/= v (n-width b))
-            (setf (n-link p) (new-kern (- (n-width b) v)))))
-        (let* ((leading (new-glue +ss-glue+))
-               (trailing (new-glue +ss-glue+)))
-          (setf (n-link leading) p)
-          (setf (n-link (last-node p)) trailing)
-          (hpack leading w +exactly+)))
-      (progn (setf (n-width b) w) b)))
+The centering uses \\hss (ss_glue) on both sides and packs with :exactly.
+
+A reboxed box is still the same formula argument, so its editor source path
+survives the new hlist.  Without this, `make-op-with-limits` (limits above /
+below, \\above / \\below) reboxed the already-tagged limit boxes to the
+operator's width and dropped the path, leaving the top limit with no caret box."
+  (let ((source (n-source b)))
+    (let ((result
+            (if (and (/= (n-width b) w) (n-list b))
+                (let* ((b (if (eq (n-type b) :vlist) (hpack b 0 +additional+) b))
+                       (p (n-list b))
+                       (f nil) (v 0))
+                  ;; Compensate for a single character's italic correction having
+                  ;; been added to the box width (tex.web <Simplify a trivial box>).
+                  (when (and (char-node-p p) (null (n-link p)))
+                    (setf f (n-font p)
+                          v (char-width-of f (n-character p)))
+                    (when (/= v (n-width b))
+                      (setf (n-link p) (new-kern (- (n-width b) v)))))
+                  (let* ((leading (new-glue +ss-glue+))
+                         (trailing (new-glue +ss-glue+)))
+                    (setf (n-link leading) p)
+                    (setf (n-link (last-node p)) trailing)
+                    (hpack leading w +exactly+)))
+                (progn (setf (n-width b) w) b))))
+      (when source
+        (setf (n-source result) source))
+      result)))
 
 ;;; ---------------------------------------------------------------------------
 ;;; char_box / overbar / fraction_rule (tex.web L13980, L13884, L13874)
