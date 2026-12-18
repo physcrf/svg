@@ -49,28 +49,58 @@
 ;;; terms of W/H so they track the marker size. EXTRA-KEYS is a list of
 ;;; (KEY DEFAULT) pairs for additional &key parameters beyond the standard ones.
 
+(defun %expand-simple-marker (id content-form
+                              &key refx refy markerwidth markerheight orient scale
+                                   default-refx default-refy extra-keys extra-values)
+  "Expand a built-in marker definition at macroexpansion time.
+ID and the keyword argument values are still syntax forms; the returned LET*
+evaluates them at runtime, so marker sizes and extra keys may be variables.
+CONTENT-FORM sees the runtime W, H and extra-key bindings."
+  (let* ((extra-bindings
+           (loop for (key default) in extra-keys
+                 for value in extra-values
+                 collect `(,key (or ,value ,default))))
+         (bindings
+           (append (list `(w (or ,markerwidth 10))
+                         `(h (or ,markerheight 10)))
+                   extra-bindings)))
+    `(let* ,bindings
+       (register-marker
+        (make-marker :id ',id
+                     :content ,content-form
+                     :refx (or ,refx ,default-refx)
+                     :refy (or ,refy ,default-refy)
+                     :markerwidth w
+                     :markerheight h
+                     :orient (or ,orient "auto")
+                     :scale ,scale)))))
+
 (defmacro def-simple-marker (name (content-fmt &rest fmt-args) &key (default-refx 5) (default-refy 5) extra-keys)
   "Define a marker-defining macro NAME. The content is computed from CONTENT-FMT/FMT-ARGS.
    DEFAULT-REFX/DEFAULT-REFY provide the fallback ref values.
    EXTRA-KEYS is a list of (KEY DEFAULT-VALUE) for additional &key parameters.
    Each FMT-ARG is wrapped in (fmt ...) so numbers are always emitted as valid
-   SVG values (e.g. 9/2 -> \"4.50\"), never as Lisp ratios."
-  (let ((extra-key-names (mapcar #'first extra-keys))
-        (extra-let-bindings (mapcar (lambda (spec)
-                                      `(,(first spec) (or ,(first spec) ,(second spec))))
-                                    extra-keys)))
+   SVG values (e.g. 9/2 -> \"4.50\"), never as Lisp ratios. Marker sizes and
+   extra keys are evaluated at runtime, so they may be variables."
+  (let* ((extra-key-names (mapcar #'first extra-keys))
+         (content-form `(format nil ,content-fmt
+                               ,@(mapcar (lambda (a) `(fmt ,a)) fmt-args))))
     `(defmacro ,name (id
                       &key refx refy markerwidth markerheight orient scale
                       ,@extra-key-names
                       &allow-other-keys)
-       (let ((w (or markerwidth 10))
-             (h (or markerheight 10))
-             ,@extra-let-bindings)
-         `(define-marker ,id
-                          ,(format nil ,content-fmt ,@(mapcar (lambda (a) `(fmt ,a)) fmt-args))
-                          :refx ,(or refx ,default-refx) :refy ,(or refy ,default-refy)
-                          :markerwidth ,w :markerheight ,h
-                          :orient ,(or orient "auto") :scale ,scale)))))
+       (%expand-simple-marker id
+                              ',content-form
+                              :refx refx
+                              :refy refy
+                              :markerwidth markerwidth
+                              :markerheight markerheight
+                              :orient orient
+                              :scale scale
+                              :default-refx ',default-refx
+                              :default-refy ',default-refy
+                              :extra-keys ',extra-keys
+                              :extra-values (list ,@extra-key-names)))))
 
 ;;; Built-in markers. Each draws a simple shape sized to the W x H marker box;
 ;;; `fill="context-stroke"` (or `stroke="context-stroke"`) makes the marker
@@ -122,12 +152,20 @@
 ;;; Marker emission
 
 (defun resolve-scale (scale-val)
-  "Normalize a scale value to (SX SY). Accepts a number, (SX), or (SX SY)."
-  (trivia:match scale-val
-    ((list sx sy) (list sx sy))
-    ((list sx) (list sx sx))
-    ((type number) (list scale-val scale-val))
-    (_ (list 1 1))))
+  "Normalize a scale value to (SX SY). Accepts NIL, a number, (SX), or (SX SY).
+   An invalid value signals instead of silently falling back to (1 1)."
+  (cond
+    ((null scale-val) (list 1 1))
+    ((realp scale-val) (list scale-val scale-val))
+    ((and (alexandria:proper-list-p scale-val)
+          (<= 1 (length scale-val) 2))
+     (destructuring-bind (sx &optional (sy sx)) scale-val
+       (unless (and (realp sx) (realp sy))
+         (error "Invalid marker scale: ~s (components must be numbers)" scale-val))
+       (list sx sy)))
+    (t
+     (error "Invalid marker scale: ~s (expected a number, (sx), or (sx sy))"
+            scale-val))))
 
 (defun marker-scaled-content (m sx sy)
   "Return M's SVG content, wrapped in a scale transform unless (SX, SY) is (1, 1)."

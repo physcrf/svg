@@ -24,7 +24,8 @@
   *latex-packages*)
 
 (defun write-latex-file (filename content)
-  (with-open-file (stream filename :direction :output :if-exists :supersede)
+  (with-open-file (stream filename :direction :output :if-exists :supersede
+                          :external-format :utf-8)
     (format stream "\\documentclass[preview]{standalone}~%")
     (dolist (pkg *latex-packages*)
       (format stream "\\usepackage{~a}~%" pkg))
@@ -60,6 +61,27 @@
         ("(?s)<svg[^>]*>(.*)</svg>" content)
       (str:trim inner))))
 
+(defun namespace-latex-ids (content prefix)
+  "Prefix all element ids and internal references in CONTENT with PREFIX.
+dvisvgm numbers glyph paths (g0-14, ...) and the page group (page1) from
+scratch for every formula.  Embedding several formulas into one SVG would
+otherwise redefine the same ids; <use> then resolves to the first definition,
+which may be a glyph from a different font size, so subscripts can come out
+too large and overlap.  The ids must therefore be unique per formula."
+  (setf content
+        (ppcre:regex-replace-all
+         "((?:^|\\s))id=(['\"])([^'\"]+)\\2" content
+         (format nil "\\1id=\\2~a-\\3\\2" prefix)))
+  (setf content
+        (ppcre:regex-replace-all
+         "((?:^|\\s)(?:xlink:)?href)=(['\"])#([^'\"]+)\\2" content
+         (format nil "\\1=\\2#~a-\\3\\2" prefix)))
+  (setf content
+        (ppcre:regex-replace-all
+         "url\\((['\"]?)#([^'\")]+)\\1\\)" content
+         (format nil "url(\\1#~a-\\2\\1)" prefix)))
+  content)
+
 (defun cleanup-latex-files (id)
   "Remove temporary LaTeX files for the given ID."
   (when *latex-tmp-dir*
@@ -91,7 +113,9 @@
              ((not (convert-dvi-to-svg dvi-file svg-file))
               (warn "DVI to SVG conversion (dvisvgm) failed for formula: ~a" formula))
              (t
-              (alexandria:when-let ((content (extract-svg-inner svg-file)))
+              (alexandria:when-let ((content (namespace-latex-ids
+                                              (extract-svg-inner svg-file)
+                                              (format nil "latex-~d" id))))
                 ;; Write the <g> with WRITE-RAW-ELEMENT because CONTENT is
                 ;; pre-rendered SVG markup from dvisvgm that must not be
                 ;; XML-escaped. We still go through merge-attributes /

@@ -14,7 +14,7 @@
 
 (defun svg-opening-tag (svg)
   (format nil "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"~a\" height=\"~a\">"
-          (svg-width svg) (svg-height svg)))
+          (fmt (svg-width svg)) (fmt (svg-height svg))))
 
 (defun write-svg-header (stream svg)
   (format stream "~a~%~a~%" (svg-xml-header) (svg-opening-tag svg)))
@@ -33,7 +33,8 @@
             :height (or height 201)))
 
 (defun open-svg (filename &optional (width 325) (height 201))
-  (let* ((stream (open filename :direction :output :if-exists :supersede))
+  (let* ((stream (open filename :direction :output :if-exists :supersede
+                       :external-format :utf-8))
          (svg (create-svg :stream stream :filename filename :width width :height height)))
     (setf (svg-own-stream-p svg) t)
     (begin-svg stream svg)
@@ -92,7 +93,9 @@
   (member (symbol-name sym) *plain-attribute-values* :test #'string-equal))
 
 (defun serialize-value (value)
-  "Convert a Lisp value to its SVG attribute string representation."
+  "Convert a Lisp value to its SVG attribute string representation.
+   A symbol naming a registered marker becomes a marker reference; every other
+   symbol is emitted as an ordinary lowercased SVG/CSS keyword value."
   (trivia:match value
     ((type string) (xml-escape value))
     ((type number) (fmt value))
@@ -104,12 +107,14 @@
     ;; -- instead of reaching STR:JOIN as a non-string and signalling.
     ((type list) (str:join " " (mapcar #'serialize-value value)))
     ((type symbol)
-     ;; SVG/CSS keyword values are written as-is; everything else is treated
-     ;; as a marker reference (MARKER-URL handles both registered and
-     ;; forward-referenced markers, normalizing keywords and case).
-     (if (plain-attribute-symbol-p value)
-         (string-downcase (symbol-name value))
-         (marker-url value)))
+     ;; Only a registered marker is a marker reference.  Treating every
+     ;; non-whitelisted symbol as one turned ordinary keywords such as BLOCK
+     ;; and T into dangling url(#...) values.  Use (MARKER-URL 'name) to emit
+     ;; a reference to an unregistered marker explicitly.
+     (if (and (not (plain-attribute-symbol-p value))
+              (find-marker value))
+         (marker-url value)
+         (string-downcase (symbol-name value))))
     ((type null) "")
     (_ (format nil "~a" value))))
 
@@ -287,22 +292,22 @@
     (alexandria:when-let ((h (or vh height-value)))
       (format nil "translate(0, ~a) scale(1, -1)" h))))
 
-(defun evaluate-attr-form-p (form)
-  "Whether an attribute value FORM in the FRAME/CARTESIAN-FRAME macros should be
-   evaluated at runtime. Bare lists whose head is not a symbol (e.g. the viewBox
-   shorthand (0 0 100 100)) cannot be function calls and are treated as literal
-   data; everything that could be a call is evaluated."
-  (and (consp form) (symbolp (first form))))
+(defun literal-attr-form-p (form)
+  "Whether an attribute value FORM in the FRAME/CARTESIAN-FRAME macros is
+   literal data rather than an expression. Bare lists whose head is not a symbol
+   (e.g. the viewBox shorthand (0 0 100 100)) cannot be calls and stay literal;
+   every other form -- including symbols naming variables -- is evaluated."
+  (and (consp form) (not (symbolp (first form)))))
 
 (defun expand-frame-attrs (attributes)
   "Generate a form that builds the attribute plist for FRAME/CARTESIAN-FRAME.
-   Literal values (numbers, strings, symbols, and bare lists such as (0 0 100 100))
-   are quoted; call forms (e.g. (viewbox 0 0 100 100) or (* 2 100)) are evaluated."
+   Bare data lists such as (0 0 100 100) are quoted; numbers, strings, symbols
+   and call forms (e.g. (viewbox 0 0 100 100) or (* 2 100)) are evaluated."
   `(list ,@(loop for (k v) on attributes by #'cddr
-                 if (evaluate-attr-form-p v)
-                   append (list `',k v)
+                 if (literal-attr-form-p v)
+                   append (list `',k `',v)
                  else
-                   append (list `',k `',v))))
+                   append (list `',k v))))
 
 (defun %expand-frame (attributes body flip-p)
   "Shared expansion for FRAME and CARTESIAN-FRAME: open a nested <svg> element,
@@ -318,11 +323,12 @@
        ,@(when flip-p
            `((when ,flip
                (format ,stream "    <g transform=\"~a\">~%" ,flip))))
-       ,@body
-       ,@(when flip-p
-           `((when ,flip
-               (format ,stream "    </g>~%"))))
-       (format ,stream "  </svg>~%"))))
+       (unwind-protect
+            (progn ,@body)
+         ,@(when flip-p
+             `((when ,flip
+                 (format ,stream "    </g>~%"))))
+         (format ,stream "  </svg>~%")))))
 
 (defmacro frame (attributes &body body)
   "Create a nested <svg> element (sub-viewport).

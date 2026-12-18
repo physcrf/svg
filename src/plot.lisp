@@ -100,27 +100,29 @@ Visual sizes (circle radius, stroke-width etc.) are in pixel units."
          (write-attributes ,stream (list :x ,x :y ,y :width ,width :height ,height :viewbox ,vb
                                          :overflow "visible"))
          (format ,stream ">~%")
-         ;; user background forms (drawn before border/tics so they stay
-         ;; underneath)
-         ,@prebody
-         ;; frame border
-         (rect (dp ,xmin ,ymax) ,width ,height
-               :fill "none" :stroke "black" :stroke-width 1)
-         ;; x-axis tics on the bottom and top edges.
-         ;; ,tl is a pixel length; the y-scale converts it to data-y units.
-         (when ,xspec
-           (let ((y-scale (/ (- ,ymax ,ymin) ,height)))
-             (emit-tics ,xspec ,xmtics
-                        (abs (* ,tl y-scale))
-                        (abs (* (/ ,tl 2) y-scale))
-                        #'draw-x-tic)))
-         ;; y-axis tics on the left and right edges, mirroring the x-axis logic.
-         (when ,yspec
-           (let ((x-scale (/ (- ,xmax ,xmin) ,width)))
-             (emit-tics ,yspec ,ymtics
-                        (abs (* ,tl x-scale))
-                        (abs (* (/ ,tl 2) x-scale))
-                        #'draw-y-tic)))
-         ;; user data plotting forms
-         ,@body
-         (format ,stream "  </svg>~%")))))
+         (unwind-protect
+              (progn
+                ;; user background forms (drawn before border/tics so they stay
+                ;; underneath)
+                ,@prebody
+                ;; frame border
+                (rect (dp ,xmin ,ymax) ,width ,height
+                      :fill "none" :stroke "black" :stroke-width 1)
+                ;; x-axis tics on the bottom and top edges.
+                ;; ,tl is a pixel length; the y-scale converts it to data-y units.
+                (when ,xspec
+                  (let ((y-scale (/ (- ,ymax ,ymin) ,height)))
+                    (emit-tics ,xspec ,xmtics
+                               (abs (* ,tl y-scale))
+                               (abs (* (/ ,tl 2) y-scale))
+                               #'draw-x-tic)))
+                ;; y-axis tics on the left and right edges, mirroring the x-axis logic.
+                (when ,yspec
+                  (let ((x-scale (/ (- ,xmax ,xmin) ,width)))
+                    (emit-tics ,yspec ,ymtics
+                               (abs (* ,tl x-scale))
+                               (abs (* (/ ,tl 2) x-scale))
+                               #'draw-y-tic)))
+                ;; user data plotting forms
+                ,@body)
+           (format ,stream "  </svg>~%"))))))

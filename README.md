@@ -182,6 +182,9 @@ Create a nested `<svg>` element with its own coordinate system.
 ```
 
 Common attributes: `:x`, `:y`, `:width`, `:height`, `:viewBox`, `:id`, `:class`.
+Attribute values are evaluated as Lisp expressions at runtime, so variables and
+call forms are allowed; a bare data list such as `(0 0 100 100)` stays a literal
+list value.
 
 ```lisp
 ;; A sub-viewport with its own coordinate system
@@ -420,6 +423,10 @@ All arrow/dot markers use `fill="context-stroke"` (or `stroke="context-stroke"`)
 (define-arrow tall-arrow :scale '(1 3))    ; x unchanged, y scaled 3×
 ```
 
+Marker widths, heights and extra keys are evaluated at runtime, so they can be
+variables. An invalid `:scale` signals an error instead of silently falling back
+to `(1 1)`.
+
 ### Using markers
 
 ```lisp
@@ -432,6 +439,11 @@ All arrow/dot markers use `fill="context-stroke"` (or `stroke="context-stroke"`)
 ;; Explicit url() string
 (line (p 50 150) (p 150 150) :marker-end (marker-url 'my-arrow))
 ```
+
+A symbol is treated as a marker reference only when that marker is already
+defined; otherwise it is emitted as a plain lowercased SVG/CSS value. Use
+`marker-url` explicitly when you need a url reference for a marker name that
+is not managed by the registry (for example one defined by hand in `<defs>`).
 
 ### Marker attributes
 
@@ -486,7 +498,7 @@ The default packages are `amsmath`, `amssymb`, and `physics`.
 
 ### Automatic cleanup
 
-Each `latex` call writes a `.tex` file, compiles it to `.dvi`, converts it to `.svg`, embeds the inner content, and then removes every temporary file (`.tex`, `.dvi`, `.svg`, `.aux`, `.log`) via `unwind-protect`. No manual cleanup is needed.
+Each `latex` call writes a `.tex` file, compiles it to `.dvi`, converts it to `.svg`, embeds the inner content, and then removes every temporary file (`.tex`, `.dvi`, `.svg`, `.aux`, `.log`) via `unwind-protect`. No manual cleanup is needed. Element ids and internal references inside each embedded formula are namespaced per call, so several LaTeX formulas can share one SVG without their glyph definitions colliding.
 
 ### Native math rendering — `latex*` (no TeX toolchain)
 
@@ -732,6 +744,8 @@ svg/
     ├── test-markers.lisp
     ├── test-marker-scale.lisp
     ├── test-global-attributes.lisp
+    ├── test-core.lisp          # core regressions: frames, numbers, markers, error safety
+    ├── test-latex-ids.lisp     # unique ids across embedded formulas
     ├── test-latex.lisp
     ├── test-latex-star.lisp
     ├── test-latex-symbols.lisp

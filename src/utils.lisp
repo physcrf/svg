@@ -13,13 +13,14 @@
   (imagpart point))
 
 (defun fmt (value)
-  "Format a number for SVG output: integers as-is, floats to 2 decimal places.
-   For extreme values where fixed-point loses precision, scientific notation is used.
-   Values up to 0.005 would round to \"0.00\" (or \"-0.00\") and silently lose
-   precision, so they fall back to scientific notation too."
+  "Format a number for SVG output: integers as-is, other real numbers to 2
+   decimal places. For extreme values where fixed-point loses precision,
+   scientific notation is used. Real values up to 0.005 would round to
+   \"0.00\" (or \"-0.00\") and silently lose precision, so floats and
+   rationals fall back to scientific notation."
   (cond ((integerp value) (format nil "~d" value))
         ((complexp value) (format nil "~a,~a" (fmt (realpart value)) (fmt (imagpart value))))
-        ((floatp value)
+        ((realp value)
          (let ((absval (abs value)))
            (if (or (and (not (zerop absval)) (<= absval 0.005))
                    (> absval 1000000))
