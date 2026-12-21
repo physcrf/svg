@@ -1,14 +1,15 @@
 # src/tex — vendored TeX math-typesetting engine
 
-These files are a **local port** of the sibling `typesetting` project's tex.web
-port (node model, `hpack`/`vpackage`, `var_delimiter`, `mlist_to_hlist`, the CM
-font metrics and the SVG renderer). They are compiled into this system's own
-package, `svg-tex`, so `svg` has **no run-time dependency** on `typesetting`
-and `latex*` works on its own.
+These files are a **local port** of the tex.web port in eikonal's
+`eikonal.math` typesetting system (node model, `hpack`/`vpackage`,
+`var_delimiter`, `mlist_to_hlist`, the CM font metrics and the SVG renderer).
+They are compiled into this system's own package, `svg-tex`, so `svg` has
+**no run-time dependency** on the `eikonal.math` typesetting system and
+`latex*` works on its own.
 
 Sources are kept as close to upstream as they can be, so they can be re-synced
-by copying `typesetting/src/*.lisp` here and applying the package rename
-`(in-package :typesetting)` → `(in-package :svg-tex)` (see
+by copying the eikonal `code/math/typesetting/*.lisp` sources here and
+applying the package rename `(in-package :typesetting)` → `(in-package :svg-tex)` (see
 `tools/gen-latex-tables.py` for the metric data it consumes). Two places in
 `render.lisp` go past the rename, both marked with a comment:
 
@@ -51,9 +52,9 @@ and the additive Computer Modern metric layer are in `../latex-tables.lisp`
 
 ## Provenance
 
-Upstream: `../typesetting/src/*.lisp` (mirroring D. E. Knuth's `tex.web`,
-§649–§736). The unit system is sp fixed point (1pt = 65536sp); box coordinates
-grow upward and the renderer converts to SVG's downward pt.
+Upstream: `../eikonal/code/math/typesetting/*.lisp` (mirroring D. E. Knuth's
+`tex.web`, §649–§736). The unit system is sp fixed point (1pt = 65536sp); box
+coordinates grow upward and the renderer converts to SVG's downward pt.
 
 ## Notes
 
@@ -66,10 +67,13 @@ grow upward and the renderer converts to SVG's downward pt.
 
 ## Sync probe
 
-`tools/check-tex-sync.py` compares these files with `../eikonal.math/typesetting`
-after normalizing the package name. It reports the intentional divergences (`render.lisp`, `mlist.lisp`, the
-vendored `package.lisp` header, and the svg `n-index` extension in `node.lisp`,
-`math-mode.lisp`, `math-tree.lisp`) and any other file that has drifted.
+`tools/check-tex-sync.py` compares these files with the `eikonal.math` typesetting
+sources after normalizing the package name (in this workspace pass
+`--upstream ../eikonal/code/math/typesetting`; the default sibling `eikonal.math`
+path is not present). It reports the intentional divergences (`render.lisp`,
+`mlist.lisp`, the vendored `package.lisp` header, and the svg `n-index`
+extension in `node.lisp`, `math-mode.lisp`, `math-tree.lisp`) and any other file
+that has drifted.
 Run it before a re-sync; `--strict` exits non-zero for unexpected drift. This is
 a probe, not a release gate.
 
@@ -78,3 +82,7 @@ a probe, not a release gate.
 strict probe now reports **0 unexpected** and 6 expected divergences (render,
 mlist, package header, and the n-index extension in node/math-mode/math-tree).
 `test/test-math-tree.lisp` and `test/test-latex*.lisp` pass.
+
+2026-12-21 re-check against `../eikonal/code/math/typesetting`: 5 unexpected
+(`env`, `glyph-paths`, `math-font`, `mock-font`, `params`) and 6 expected
+divergences; a re-sync is pending.

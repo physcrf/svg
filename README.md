@@ -233,7 +233,7 @@ Create a data-plotting frame with automatic data→pixel coordinate conversion a
 
 ```lisp
 (plot-frame (&key x y width height xmin xmax ymin ymax
-                  xtics ytics (xmtics 0) (ymtics 0) tic-length)
+                  xtics ytics (xmtics 0) (ymtics 0) tic-length prebody)
   &body body)
 ```
 
@@ -245,6 +245,8 @@ Create a data-plotting frame with automatic data→pixel coordinate conversion a
 - `:xtics`, `:ytics` — major tic spec: a number (interval) or a list `(start interval end)`
 - `:xmtics`, `:ymtics` — number of minor tics between majors (default `0`)
 - `:tic-length` — major tic length in pixels (default `max(3, round(min(width, height) / 40))`)
+- `:prebody` — forms emitted before the frame border and tics (for example an
+  opaque background band that must not cover them)
 
 Inside the body, use `(dp x y)` to convert data coordinates to pixel coordinates. Visual sizes (circle radii, stroke widths, etc.) remain in pixel units.
 
@@ -734,8 +736,9 @@ svg/
 │   └── plot.lisp        # data plotting frame
 ├── tools/
 │   ├── gen-latex-tables.py # regenerate latex-tables.lisp from TeX sources
-│   └── gen-lm-extra-glyph-paths.py # regenerate latex-extra-glyph-paths.lisp
-│                                   # from Latin Modern Math
+│   ├── gen-lm-extra-glyph-paths.py # regenerate latex-extra-glyph-paths.lisp
+│   │                               # from Latin Modern Math
+│   └── check-tex-sync.py    # vendored-engine drift probe (see src/tex/README.md)
 └── test/
     ├── test-shapes.lisp
     ├── test-text.lisp
@@ -751,8 +754,9 @@ svg/
     ├── test-latex-symbols.lisp
     ├── test-latex-compare.lisp # gallery: `latex` next to `latex*`
     ├── gallery-compare/        # its output (index.html + one card per formula)
-    ├── test-latex-star-gallery.lisp # mirrors the sibling `typesetting' corpus
+    ├── test-latex-star-gallery.lisp # mirrors the `eikonal.math` typesetting corpus
     ├── gallery/                # its output
+    ├── test-math-tree.lisp
     ├── test-frame.lisp
     ├── test-units.lisp
     ├── test-cartesian.lisp
