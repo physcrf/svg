@@ -9,8 +9,9 @@ They are compiled into this system's own package, `svg-tex`, so `svg` has
 
 Sources are kept as close to upstream as they can be, so they can be re-synced
 by copying the eikonal `code/math/typesetting/*.lisp` sources here and
-applying the package rename `(in-package :typesetting)` → `(in-package :svg-tex)` (see
-`tools/gen-latex-tables.py` for the metric data it consumes). Two places in
+applying the package rename `(in-package :eikonal.math.typesetting)` →
+`(in-package :svg-tex)` (see `tools/gen-latex-tables.py` for the metric data it consumes).
+`tools/check-tex-sync.py` normalizes both package names when comparing. Two places in
 `render.lisp` go past the rename, both marked with a comment:
 
 - `SVG-FONT-NAME` appends a fallback family (`LM Roman Seven, Latin Modern
